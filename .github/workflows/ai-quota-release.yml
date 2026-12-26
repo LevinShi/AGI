@@ -43,7 +43,7 @@ jobs:
           if [ -n "$release_id" ]; then
             gh api --method PATCH "repos/$GH_REPO/releases/$release_id" -f tag_name="$tag" -f target_commitish="$BUILD_COMMIT" -F draft=true > /dev/null
           elif ! gh release view "$tag" > /dev/null 2>&1; then
-            gh release create "$tag" --target "$BUILD_COMMIT" --title 'AI Quota v0.21.2 — macOS' --draft --notes "Quota Desk v0.21.2 · Apple Silicon · MITNC-1.1"
+            gh release create "$tag" --target "$BUILD_COMMIT" --title 'AI Quota v0.21.2 — macOS' --draft --notes "Quota Desk v0.21.2 · Apple Silicon · MITNC-1.0"
           fi
           gh release upload "$tag" dist/release/QuotaDesk-v0.21.2-macos-arm64.zip dist/release/QuotaDesk-v0.21.2-source.zip dist/release/SHA256SUMS --clobber
-          gh release edit "$tag" --notes "Quota Desk v0.21.2 · Apple Silicon · MITNC-1.1" --draft=false --latest
+          gh release edit "$tag" --notes "Quota Desk v0.21.2 · Apple Silicon · MITNC-1.0" --draft=false --latest

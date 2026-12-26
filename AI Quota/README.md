@@ -22,4 +22,4 @@ npm start
 
 ## 许可
 
-本次发布的原创部分采用 [MITNC-1.1](LICENSE)（MIT + No Capture），属于源码可见许可。符合许可条件的使用者可以商用。既往已按 MIT 授权的版本保留原许可。第三方组件和声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 和 [LICENSES](LICENSES/)。
+本次发布的原创部分采用 [MITNC-1.0](LICENSE)（MIT + NO CLAUDE），属于源码可见许可。符合许可条件的使用者可以商用。既往已按 MIT 授权的版本保留原许可。第三方组件和声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 和 [LICENSES](LICENSES/)。
