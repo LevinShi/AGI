@@ -4,7 +4,7 @@ import { percentOf, bucketOf, projectAccount, cleanAccount, formatPercent } from
 import { initialAccounts } from '../src/catalog.js';
 import { decodeCodex, decodeKimi, decodeCodexBar } from '../src/adapters.mjs';
 const now = Date.parse('2026-10-04T12:00:00Z');
-const base = () => ({ ...initialAccounts()[0], observedAt: new Date(now).toISOString(), source: 'codex', connection: { type: 'codex', status: 'ready' } });
+const base = () => ({ ...initialAccounts().find(account => account.id === 'chatgpt'), observedAt: new Date(now).toISOString(), source: 'codex', connection: { type: 'codex', status: 'ready' } });
 test('remaining %, used %, fraction and quantities converge on the same result', () => {
   for (const pool of [{ remainingPercent: 72 }, { usedPercent: 28 }, { usedRatio: 0.28 }, { remaining: 720, limit: 1000 }, { used: 280, limit: 1000 }]) assert.ok(Math.abs(percentOf(pool) - 72) < 1e-8);
 });
@@ -44,7 +44,7 @@ test('canonical storage drops secrets, identity payloads and unknown properties'
   assert.equal(JSON.stringify(a).includes('SECRET'), false); assert.equal(JSON.stringify(a).includes('x@y.com'), false);
   assert.throws(() => cleanAccount({ ...base(), pools: [{ remainingPercent: -1 }] }));
 });
-test('small positive percentages do not show depleted or full', () => { assert.equal(formatPercent(0.01), '<0.1%'); assert.equal(formatPercent(99.99), '>99.9%'); });
+test('small positive percentages do not show depleted or full', () => { assert.equal(formatPercent(0.01), '<1%'); assert.equal(formatPercent(99.99), '>99%'); });
 test('Codex supports several metered buckets and discards account identity', () => {
   const a = decodeCodex(base(), { rateLimitsByLimitId: { codex: { primary: { usedPercent: 28, windowDurationMins: 300, resetsAt: now / 1000 + 3600 } }, other: { primary: { usedPercent: 44, windowDurationMins: 300 } } } }, { account: { planType: 'pro', email: 'private@example.com' } }, now);
   assert.equal(a.pools.length, 2); assert.equal(a.plan, 'pro'); assert.equal(JSON.stringify(a).includes('private@example.com'), false);

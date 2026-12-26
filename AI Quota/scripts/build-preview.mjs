@@ -8,7 +8,7 @@ for (const name of ['mvp-design.md', 'mvp-prototype.html']) {
   const archive = file(`design/archive/${name.replace(/(\.[^.]+)$/, '-v0.1$1')}`);
   try { await access(archive); } catch { try { await copyFile(file(`design/${name}`), archive); } catch {} }
 }
-const pieces = await Promise.all(['src/catalog.js', 'src/domain.js', 'src/demo.js', 'public/app.js'].map(p => readFile(file(p), 'utf8')));
+const pieces = await Promise.all(['src/catalog.js', 'src/domain.js', 'src/demo.js', 'src/quote0-view.js','src/cue-panel.js','src/hark-panel.js','src/subscription-page.js', 'public/devin-usage-view.js', 'public/usage-grouping.js', 'public/usage-ui.js', 'public/app.js'].map(p => readFile(file(p), 'utf8')));
 const script = pieces.map(s => s.replace(/^import .*;\s*$/gm, '').replace(/^export /gm, '')).join('\n');
 const css = await readFile(file('public/styles.css'), 'utf8');
 let html = await readFile(file('public/index.html'), 'utf8');

@@ -1,7 +1,8 @@
+import {fetchGeminiSubscription,fetchPaidGeminiSubscription,fetchColaSubscription} from './subscription-readers.mjs';
 import { AdapterError, baseSnapshot, fetchCodex } from './adapters.mjs';
-import { cursorRequest } from './local-clients.mjs';
+import {fetchZCodeWeb} from './zcode-web.mjs';
+import {readCursorDashboard} from './cursor-dashboard.mjs';
 import { minimaxPayload } from './minimax-client.mjs';
-import { zcodePayload } from './zcode-client.mjs';
 import { fetchKimiAccount } from './kimi-membership.mjs';
 import { fetchYouMind } from './youmind-client.mjs';
 import { fetchMuse } from './muse-client.mjs';
@@ -16,7 +17,7 @@ export function decodeCursor(account, data, now = Date.now()) {
   if (data.membershipType === 'enterprise' || Object.keys(data.teamUsage || {}).length) throw new AdapterError('当前适配器仅验证个人 Cursor 订阅，团队额度请在官方用量页查看', 'schema');
   const plan = data.individualUsage?.plan, pools = [];
   if (plan?.enabled !== true) throw new AdapterError('Cursor 没有返回个人订阅额度', 'schema');
-  for (const [key, label] of [['totalPercentUsed', '整体'], ['autoPercentUsed', 'Cursor 模型'], ['apiPercentUsed', '第三方模型']]) {
+  for (const [key, label] of [['totalPercentUsed', '整体'], ['autoPercentUsed', 'Cursor 模型'], ['apiPercentUsed', 'Other Models（其他模型）']]) {
     if (finite(plan[key])) pools.push({ id: key, bucket: 'month', label, scope: label, usedPercent: plan[key], resetsAt: date(data.billingCycleEnd), boundaryKind: 'reset' });
   }
   // Do not average model percentages or mix a third-party dollar cap with the overall percentage.
@@ -62,14 +63,18 @@ export function decodeZCode(account, payload, now = Date.now()) {
   result.plan = typeof plan === 'string' ? plan.slice(0, 60) : account.plan;
   return result;
 }
-export const providerForConnector = { codex: 'chatgpt', kimi: 'kimi', cursor: 'cursor', grokbot: 'grokbot', minimax: 'minimax', zcode: 'zcode', youmind: 'youmind', muse: 'muse' };
-export const liveAdapters = {
+import {fetchHark} from './hark-reader.mjs';
+import {fetchAntigravity} from './antigravity-quota.mjs';
+import {fetchCue} from './cue-reader.mjs';
+import {fetchDevin} from './devin-client.mjs';
+export const providerForConnector = { antigravity:'antigravity', hark:'hark', cue:'cue', devin:'devin', gemini:"gemini", 'geminipro':'geminipro', cola:"cola", codex: 'chatgpt', kimi: 'kimi', cursor: 'cursor', grokbot: 'grokbot', minimax: 'minimax', zcode: 'zcode', youmind: 'youmind', muse: 'muse' };
+export const liveAdapters = { antigravity:fetchAntigravity, hark:fetchHark, cue:fetchCue, devin:fetchDevin, gemini:fetchGeminiSubscription, 'geminipro':fetchPaidGeminiSubscription, cola:fetchColaSubscription,
   codex: fetchCodex,
   youmind: fetchYouMind,
   muse: fetchMuse,
   kimi: fetchKimiAccount,
-  cursor: async account => decodeCursor(account, await cursorRequest('/api/usage-summary')),
-  grokbot: async account => decodeGrok(account, await cursorRequest('/api/dashboard/get-sand-usage-status', 'POST')),
+  cursor: async account => decodeCursor(account, await readCursorDashboard()),
+  grokbot: async account => decodeGrok(account, await readCursorDashboard(true)),
   minimax: async account => decodeMiniMax(account, await minimaxPayload()),
-  zcode: async account => decodeZCode(account, await zcodePayload()),
+  zcode: fetchZCodeWeb,
 };

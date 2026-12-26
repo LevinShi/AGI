@@ -1,10 +1,10 @@
 # Third-party notices
 
-Quota Desk original code is licensed under MIT; see LICENSE. Product names and trademarks belong to their respective owners. This project has no official endorsement from the referenced projects or AI providers.
+Quota Desk original code is licensed under MITNC-1.1; see LICENSE. Product names and trademarks belong to their respective owners. This project has no official endorsement from the referenced projects or AI providers.
 
 ## Bundled runtime
 
-The macOS release includes Node.js. Its complete license file, including embedded third-party notices, is shipped as `Quota Desk.app/Contents/Resources/NODE-LICENSE.txt`. Those licenses continue to apply independently of Quota Desk's MIT license. The release build uses the build machine's Node version; release metadata records its version and architecture. Source exports do not embed Node binaries.
+The macOS release includes Node.js. Its complete license file, including embedded third-party notices, is shipped as `Quota Desk.app/Contents/Resources/NODE-LICENSE.txt`. Those licenses continue to apply independently of Quota Desk’s MITNC-1.1 license. The release build uses the build machine's Node version; release metadata records its version and architecture. Source exports do not embed Node binaries.
 
 Node.js: https://github.com/nodejs/node
 License: https://github.com/nodejs/node/blob/main/LICENSE

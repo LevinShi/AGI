@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Quota Desk">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FAF9F5">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#161615">
+  <title>Quota Desk · 手机看板</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="/icon-terracotta.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png">
+  <link rel="stylesheet" href="/mobile.css">
+</head>
+<body>
+  <div class="shell" id="shell">
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand-icon" src="/icon-terracotta.svg" width="30" height="30" alt="" aria-hidden="true">
+        <div class="brand-text">
+          <h1>Quota Desk</h1>
+          <span id="syncSubtitle" class="sync-subtitle">正在读取本地快照…</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" id="syncBtn" class="icon-action" aria-label="同步最新快照">
+          <span class="sync-glyph" aria-hidden="true">↻</span>
+          <span class="action-label">同步</span>
+        </button>
+        <button type="button" id="infoBtn" class="icon-action icon-only" aria-label="快照与设备设置" aria-haspopup="dialog">
+          <span aria-hidden="true">⚙</span>
+        </button>
+      </div>
+    </header>
+
+    <div id="statusBanner" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+    <main id="lockedView" class="locked-view" hidden>
+      <div class="locked-card">
+        <div class="locked-mark" aria-hidden="true">⊘</div>
+        <h2 id="lockedTitle">访问已拒绝</h2>
+        <p id="lockedBody">此入口仅限指定的本人 Tailscale 账号访问。此设备上的本地快照缓存已自动清除。</p>
+        <button type="button" id="lockedRetryBtn" class="btn primary">重新检查访问</button>
+      </div>
+    </main>
+
+    <main id="emptyView" class="empty-view" hidden>
+      <div class="locked-card">
+        <img class="empty-icon" src="/icon-terracotta.svg" width="52" height="52" alt="">
+        <h2 id="emptyTitle">尚未同步快照</h2>
+        <p id="emptyBody">连接 Mac 所在的 Tailscale 私网并点击同步，即可在本机保存只读快照。</p>
+        <button type="button" id="emptyRetryBtn" class="btn primary">立即同步</button>
+      </div>
+    </main>
+
+    <main id="content" class="content" hidden>
+      <section id="quotaTabView" class="tab-panel" aria-label="剩余额度">
+        <div id="heroSummary" class="hero-summary" hidden></div>
+        <div class="controls-bar">
+          <div id="quotaGroups" class="group-pills" role="group" aria-label="按组别筛选"></div>
+          <div class="sort-row">
+            <span id="quotaCount" class="count-label">0 个额度池</span>
+            <label class="sort-wrap">
+              <span class="sr-only">排序方式</span>
+              <select id="quotaSort" aria-label="剩余额度排序">
+                <option value="priority">优先使用</option>
+                <option value="group-reset">按组别 · 先重置</option>
+                <option value="reset-asc">重置：近 → 远</option>
+                <option value="reset-desc">重置：远 → 近</option>
+                <option value="manual">手动顺序</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div id="quotaList" class="card-list"></div>
+      </section>
+
+      <section id="capacityTabView" class="tab-panel" aria-label="套餐额度" hidden>
+        <div class="controls-bar">
+          <div id="capacityGroups" class="group-pills" role="group" aria-label="按组别筛选"></div>
+          <div class="sort-row">
+            <span class="count-label">单位：万 Token · A 实测 / B 样本 / C 文本</span>
+            <label class="sort-wrap">
+              <span class="sr-only">套餐额度排序</span>
+              <select id="capacitySort" aria-label="套餐额度排序">
+                <option value="capacity-equivalent-desc">折合月额度 ↓</option>
+                <option value="capacity-utilization-asc">上期利用率 ↑</option>
+                <option value="capacity-utilization-desc">上期利用率 ↓</option>
+                <option value="capacity-return-desc">每美元 API 值 ↓</option>
+                <option value="capacity-dollar-desc">API 月值 ↓</option>
+                <option value="capacity-week-desc">周额度 ↓</option>
+                <option value="capacity-month-desc">月额度 ↓</option>
+                <option value="priority">优先使用</option>
+                <option value="group-reset">按组别 · 先重置</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div id="capacityList" class="card-list"></div>
+      </section>
+
+      <section id="usageTabView" class="tab-panel" aria-label="使用统计" hidden>
+        <div class="usage-controls">
+          <div class="segmented" role="group" aria-label="统计周期">
+            <button type="button" data-usage-range="7" aria-pressed="true">近 7 天</button>
+            <button type="button" data-usage-range="30" aria-pressed="false">近 30 天</button>
+          </div>
+          <div class="segmented" role="group" aria-label="汇总口径">
+            <button type="button" data-usage-group="agent" aria-pressed="true">按 Agent</button>
+            <button type="button" data-usage-group="model" aria-pressed="false">按模型</button>
+          </div>
+        </div>
+        <div id="usageCoverageBanner" class="inline-notice" hidden></div>
+        <div id="usageBody"></div>
+      </section>
+    </main>
+
+    <nav class="tabbar" aria-label="主导航">
+      <button type="button" class="tab-item" data-tab="quota" aria-pressed="true">
+        <span class="tab-glyph" aria-hidden="true">◔</span>
+        <span>剩余额度</span>
+      </button>
+      <button type="button" class="tab-item" data-tab="capacity" aria-pressed="false">
+        <span class="tab-glyph" aria-hidden="true">▤</span>
+        <span>套餐额度</span>
+      </button>
+      <button type="button" class="tab-item" data-tab="usage" aria-pressed="false">
+        <span class="tab-glyph" aria-hidden="true">▥</span>
+        <span>使用统计</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="sheetBackdrop" class="sheet-backdrop" hidden>
+    <section id="infoSheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheet-head">
+        <h2 id="sheetTitle">快照与设备数据</h2>
+        <button type="button" id="sheetCloseBtn" class="sheet-close" aria-label="关闭">×</button>
+      </div>
+      <div id="sheetBody" class="sheet-body"></div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="/mobile.js"></script>
+</body>
+</html>

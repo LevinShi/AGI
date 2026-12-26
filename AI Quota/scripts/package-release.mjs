@@ -8,15 +8,18 @@ const { version } = JSON.parse(await readFile(resolve(root,'package.json'),'utf8
 const name = `QuotaDesk-v${version}-macos-${process.arch}`;
 const out = resolve(root,'dist/release');
 const folder = resolve(out,name);
-await rm(folder,{recursive:true,force:true});
 await mkdir(folder,{recursive:true});
-await cp(resolve(out,'Quota Desk.app'),resolve(folder,'Quota Desk.app'),{recursive:true});
-await cp(resolve(root,'docs'),resolve(folder,'docs'),{recursive:true});
-for (const file of ['README.md','RELEASE_NOTES.md','LICENSE','THIRD_PARTY_NOTICES.md']) await cp(resolve(root,file),resolve(folder,file));
+await readFile(resolve(folder,'Quota Desk.app/Contents/Info.plist'));
+for (const file of ['README.md','LICENSE','THIRD_PARTY_NOTICES.md']) await cp(resolve(root,file),resolve(folder,file));
 await writeFile(resolve(folder,'BUILD.json'),JSON.stringify({version,architecture:process.arch,node:process.version,minimumMacOS:'13.0',signing:'ad-hoc',notarized:false},null,2)+'\n');
 const zip=resolve(out,name+'.zip');
 await rm(zip,{force:true});
 execFileSync('/usr/bin/ditto',['-c','-k','--norsrc','--noextattr','--keepParent',folder,zip]);
 const hash=createHash('sha256').update(await readFile(zip)).digest('hex');
-await writeFile(resolve(out,'SHA256SUMS'),`${hash}  ${name}.zip\n`);
+const previousHashes = await readFile(resolve(out,'SHA256SUMS'),'utf8').catch(() => '');
+await writeFile(resolve(out,'SHA256SUMS'),previousHashes.split('\n').filter(line => line && !line.endsWith(`  ${name}.zip`)).concat(`${hash}  ${name}.zip`).join('\n')+'\n');
 console.log(`Created ${zip}`);
+
+// Keep rollback packages without registering a second launchable application.
+try { execFileSync('/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister', ['-u', resolve(folder,'Quota Desk.app')], {stdio:'ignore'}); } catch {}
+await rm(folder, { recursive: true, force: true });

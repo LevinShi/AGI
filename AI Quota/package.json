@@ -1,6 +1,6 @@
 {
   "name": "quota-desk",
-  "version": "0.5.1",
+  "version": "0.21.2",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,10 +10,12 @@
     "start": "node src/server.mjs",
     "test": "node --test test/*.test.mjs",
     "build:preview": "node scripts/build-preview.mjs",
-    "build:desktop": "node scripts/build-desktop.mjs",
-    "desktop": "open \"dist/Quota Desk.app\"",
-    "build:release": "node scripts/build-desktop.mjs --release && node scripts/package-release.mjs",
-    "export:source": "node scripts/export-source.mjs"
+    "build:desktop": "node scripts/build-desktop.mjs --native-host",
+    "desktop": "open \"/Applications/Quota Desk.app\"",
+    "build:release": "node scripts/build-desktop.mjs --release --native-host && node scripts/package-release.mjs",
+    "export:source": "node scripts/export-source.mjs",
+    "update": "node scripts/update-payload.mjs",
+    "build:native": "node scripts/build-desktop.mjs --release --native-host && node scripts/package-release.mjs"
   },
-  "license": "MIT"
+  "license": "SEE LICENSE IN LICENSE"
 }

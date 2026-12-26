@@ -8,12 +8,15 @@ export function demoAccounts(now = Date.now(), scenario = 'normal') {
     absent.forEach(b => a.coverage[b] = 'not_applicable');
   };
   set('chatgpt', 'Pro · 示例', [['h5', 72, 2.7], ['week', 36, 54]], ['month']);
-  set('cursor', 'Pro · 示例', [['month', 44, 288]], ['h5', 'week']);
+  set('cursor', 'Pro · 示例', [['month', 44, 288, 'Cursor 模型'],['month', 18, 288, 'Other Models']], ['h5', 'week']);
   set('muse', '会员 · 示例', [['week', 63, 80]], ['h5', 'month']);
   set('grokbot', '套餐待确认', [], []);
   set('zcode', 'Coding Plan · 示例', [['h5', 81, 3], ['week', 52, 68], ['month', 67, 360]]);
-  set('kimi', '综合会员 · 示例', [['h5', 48, 1.4], ['week', 67, 42], ['month', 21, 240, '总池'], ['month', 58, 240, 'Code']]);
+  set('kimi', '综合会员 · 示例', [['h5', 48, 1.4], ['week', 67, 42], ['month', 21, 240, '月度总量'], ['month', 58, 240, 'Code']]);
   set('minimax', 'Token Plan · 示例', [['h5', 84, 3.1], ['week', 58, 92]], ['month']);
+  set('cola', '会员卡 · 示例', [], ['h5','week']);
+  all.find(a=>a.id==='cola').monthlyBase=21600;
+  all.find(a=>a.id==='cola').pools=[{id:'cola-total',bucket:'month',label:'总积分余额',remaining:10800,unit:'分',boundaryKind:'unknown'}];
   set('gemini', 'Pro · 示例', [['h5', 61, 2], ['week', 42, 76]], ['month']);
   const y = all.find(a => a.id === 'youmind'); y.plan = '会员 · 示例'; y.source = 'manual'; y.connection = { type: 'manual', status: 'ready' }; y.observedAt = new Date(now - 3600_000).toISOString();
   y.pools = [{ id: 'credits', bucket: 'other', label: '积分余额', remaining: 1200, unit: '积分', boundaryKind: 'expiry', resetsAt: inHours(480) }];

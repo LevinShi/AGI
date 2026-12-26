@@ -47,10 +47,38 @@ test('automatic connections survive restart, explicit disconnection survives res
   const dir = await mkdtemp(join(tmpdir(), 'quota-resume-')); t.after(() => rm(dir, { recursive: true, force: true }));
   const path = join(dir, 'data.json'); let calls = 0;
   const adapters = { kimi: async a => { calls++; return cleanAccount({ ...a, source: 'kimi', observedAt: new Date().toISOString(), pools: [{ id: 'week', bucket: 'week', remainingPercent: 63 }], connection: { type: 'kimi', status: 'ready' } }); } };
-  const first = await createService(path, adapters); await first.tick(); first.close();
+  const first = await createService(path, adapters); await first.setVisible(['kimi']); await first.tick(); first.close();
   const second = await createService(path, adapters); await second.tick(); assert.equal(calls, 1);
   await second.disconnect('kimi'); second.close();
   const third = await createService(path, adapters); await third.tick(); assert.equal(calls, 1); third.close();
-  const saved = JSON.parse(await readFile(path, 'utf8')); assert.equal(saved.version, 3); assert.deepEqual(saved.enabled, []);
+  const saved = JSON.parse(await readFile(path, 'utf8')); assert.equal(saved.version, 4); assert.deepEqual(saved.enabled, []);
   assert.equal(JSON.stringify(saved).includes('token'), false);
+});
+
+test('Cursor dashboard shares one session for both rows; a per-product failure is isolated', async () => {
+  const {createDashboardReader} = await import('../src/cursor-dashboard.mjs');
+  const calls=[];
+  const read = createDashboardReader(async kinds=>{
+    calls.push(kinds);
+    return {cursor:{status:200,data:{ok:true}},grokbot:{status:401}};
+  });
+  const [cursor,grok] = await Promise.allSettled([read(),read(true)]);
+  assert.deepEqual(calls,[['cursor','grokbot']]);
+  assert.deepEqual(cursor.value,{ok:true}); assert.equal(grok.reason.code,'auth');
+  await assert.rejects(read(true)); assert.deepEqual(calls[1],['grokbot']);
+});
+test('ZCode webpage reads used amounts by period and rolls a midnight 5h reset into tomorrow', async () => {
+  const {parseZCodeWeb}=await import('../src/zcode-web.mjs');
+  const lines=['最近刷新时间：2026.12.31 23:50','5小时额度','已使用','积分','1,500','/','2,000','重置时间：01:10','周额度','已使用','积分','0','/','1万','重置时间：2027-01-03 08:00'];
+  const {pools}=parseZCodeWeb(lines);
+  assert.equal(pools[0].resetsAt,new Date(2027,0,1,1,10).toISOString());
+  assert.equal(pools[1].limit,10000);assert.equal(pools[1].used,0);
+  assert.equal(parseZCodeWeb(lines.filter(v=>v!=='已使用')),null);
+});
+test('Cursor model pair preserves empty slot and zero and ignores total pool', async () => {
+  const {cursorMonthPair}=await import('../src/domain.js');
+  const pools=[{id:'apiPercentUsed',percent:0},{id:'totalPercentUsed',percent:66}];
+  const a={providerId:'cursor',cells:{month:{pools}}};
+  assert.deepEqual(cursorMonthPair(a),['?','0']);
+  pools.push({id:'autoPercentUsed',percent:76.7});assert.deepEqual(cursorMonthPair(a),['77','0']);
 });

@@ -2,27 +2,54 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="quota-token" content="__QUOTA_TOKEN__"><meta name="color-scheme" content="light">
+<meta name="quota-token" content="__QUOTA_TOKEN__"><meta name="color-scheme" content="light dark">
 <title>Quota Desk · 桌面额度</title>
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
 <div class="preview-note" id="previewNote">账户额度预览 <span>桌面版使用常规窗口，可从 Dock 打开</span></div>
 <main class="app" id="app">
-  <header class="window-header"><div class="window-brand"><span class="logo">Q</span><strong>额度</strong><span class="header-zone">北京时间</span></div><div class="window-controls" hidden><button id="topButton" title="桌面版置顶" aria-label="置顶悬浮窗">⌖</button><button id="compactButton" title="收缩为小条" aria-label="收缩悬浮窗">−</button><button id="hideButton" title="隐藏到菜单栏" aria-label="隐藏悬浮窗">×</button></div></header>
+  <header class="window-header"><div class="window-brand"><span class="logo">Q</span><strong>额度</strong></div><div class="window-controls" hidden><button id="topButton" title="桌面版置顶" aria-label="置顶悬浮窗">⌖</button><button id="compactButton" title="收缩为小条" aria-label="收缩悬浮窗">−</button><button id="hideButton" title="隐藏到菜单栏" aria-label="隐藏悬浮窗">×</button></div></header>
   <div id="collapsedBar" class="collapsed-bar" hidden></div>
   <div id="expandedView" class="expanded-view">
-    <div id="demoNotice" class="notice" hidden><strong>示例</strong><span>模拟额度，非套餐规则</span><select id="scenarioSelect" aria-label="选择示例场景"><option value="normal">正常</option><option value="low">余量不足</option><option value="stale">连接中断</option><option value="reset">到点待刷新</option></select><button id="exitDemo" class="text-button">我的账户</button></div>
+    <header class="ledger-header"><div><h1>Quota Desk</h1></div><div class="ledger-actions"><button id="recalculateCapacity" class="text-button" hidden title="只使用本机快照、用量和已保存的账单。需要新账单时，在使用统计选择近 30 天并刷新统计。">↻ 重新计算</button><button id="refreshAllButton" class="text-button">↻ 全部刷新</button><button id="addButton" class="icon-button" title="添加账户" aria-label="添加账户">＋</button><button id="moreButton" class="icon-button" aria-label="更多操作" aria-controls="moreMenu" aria-expanded="false">···</button></div><div id="moreMenu" class="more-menu" hidden><button id="subscriptionsButton">选择显示的订阅</button><button id="refreshLocalButton">刷新无打扰来源</button><button id="toggleSuggest">隐藏使用建议</button><button id="appearanceButton">显示样式</button><button id="mobileAccessButton">手机访问</button><button id="sortButton">调整产品顺序</button><button data-reading-methods>读取方式</button><button id="helpButton">读表说明</button><button id="exportButton">导出额度快照</button><button id="demoButton">查看示例</button></div></header>
+    <div class="desk-navigation"><nav class="desk-tabs" aria-label="切换面板"><button id="quotaTab" aria-controls="quotaView" aria-pressed="true">剩余额度</button><button id="capacityTab" aria-controls="capacityView" aria-pressed="false">套餐额度</button><button id="usageTab" aria-controls="usageView" aria-pressed="false">使用统计</button><button id="quote0Tab" aria-controls="quote0View" aria-pressed="false">墨水屏</button></nav><span class="desk-zone">新加坡时间</span></div>
+    <section id="usageView" aria-label="使用统计" hidden>
+      <div class="usage-toolbar"><select id="usageAgent" aria-label="统计来源"><option value="Codex">Codex / ChatGPT</option><option>ZCode</option><option value="Cursor">Grokbuild</option><option>MiniMax</option><option value="Grok Bot">Grokbot</option><option>Cola</option><option>Devin</option><option>Kimi</option><option>YouMind</option><option>Gemini Pro</option><option>Antigravity</option><option>Cue</option><option>Hark</option><option value="Muse.ai">Muse</option><option selected>全部</option></select><div class="usage-ranges"><button data-range="7" aria-pressed="true">近 7 天</button><button data-range="30" aria-pressed="false">近 30 天</button><button id="usageSeptember" aria-pressed="false">9/1 至今</button></div><button id="usageFilterButton" class="text-button" aria-expanded="false" aria-controls="usageFilters">筛选</button><button id="usageRefresh" class="text-button">刷新统计</button></div>
+      <dialog id="usageFilterDialog" class="usage-filter-dialog" aria-labelledby="usageFilterTitle"><form id="usageFilters" class="usage-filters"><div class="usage-filter-title"><strong id="usageFilterTitle">筛选统计</strong><button type="button" id="usageFilterClose" class="text-button" aria-label="关闭筛选">✕</button></div>
+        <fieldset><legend>来源 <button type="button" id="usageSelectAll" class="text-button">全选</button><button type="button" id="usageSelectNone" class="text-button">清空</button></legend><div id="usageFilterAgents"></div></fieldset>
+        <div class="usage-filter-dates"><label>开始日期<input id="usageFrom" type="date" required></label><label>结束日期<input id="usageTo" type="date" required></label></div>
+        <small>新加坡时间 · 最多 366 天</small>
+        <p id="usageFilterError" role="alert"></p><div class="usage-filter-actions"><button type="button" id="usageSinceSeptember" class="text-button">9 月 1 日至今</button><button type="button" id="usageFilterCancel" class="text-button">取消</button><button type="submit" class="button primary">应用筛选</button></div>
+      </form></dialog>
+      <div class="usage-meta"><span id="usageFilterSummary"></span><button id="usageStatus" class="text-button" aria-controls="usageDetails"></button></div><div id="usageDisplay" hidden>
+      <div id="creditTop"></div><div id="usageMetered"><div id="usageKpis" class="usage-kpis"></div>
+      <div class="usage-heading"><h2>每日 Token（万）</h2><small id="usageChartHint">点选一天查看模型</small></div>
+      <div id="usageChart" class="usage-chart"></div><div id="usageAxis" class="usage-axis"></div>
+      <div class="usage-heading"><div class="usage-grouping" role="group" aria-label="统计口径"><button id="usageByModel" aria-pressed="false">按模型</button><button id="usageByAgent" aria-pressed="true">按 Agent</button></div><select id="usageDate" aria-label="选择明细日期"></select></div>
+      <table class="usage-models"><thead><tr><th id="usageNameHeading">模型</th><th>万 Token</th><th>请求数</th><th>积分</th><th>速度 <small>tok/s</small></th></tr></thead><tbody id="usageModels"></tbody></table>
+      </div><details id="usageDetails" class="usage-notes usage-details"><summary id="usageDetailsLabel">数据详情</summary><div id="usageCoverage"></div><section id="openaiCoverage" hidden></section><div id="usageCredits"></div><section id="usageQuotaSnapshots" hidden></section><section id="devinMix" hidden></section><details class="usage-notes"><summary>数据来源与口径</summary><button class="text-button" data-reading-methods>查看各项目读取方式 ›</button><p>Codex 速度按有起止时间的助手正文估算，不含思考和工具调用。按新加坡日汇总有 Token 用量的模型请求。Codex 与本机 ChatGPT Work 读取会话计量日志。ChatGPT 普通聊天按导出中的用户消息单列。ZCode 与 MiniMax Code 读本机请求台账，Grokbuild 和 Grokbot 共用一次账单读取，grok-bot 系列只计入 Grokbot。Cola 读取各本机账号及旧目录中的会话，优先显示实际响应模型。Devin 读 Desktop / CLI 共用会话库的逐请求计量，按请求 ID 去重，总 Token 为包含缓存的输入加输出；纯网页会话仅计会话和费用，不重复计入 Token。Kimi 读取 Kimi Code wire 日志的 step.end，按响应 ID 去重，包含缓存输入；不覆盖 Kimi 网页。YouMind 单列官方积分，未提供 Token 或模型请求数。Antigravity 从本机生成记录按响应归集模型 Token。Gemini Pro 和 Antigravity 的周期百分比见数据详情。Muse 的周期额度见「剩余额度」。ZCode 积分取智谱账户的模型日账单，可能含其他设备，按整数显示；单看 ZCode 可同时核对官网账户 Token。本机台账可读但无该模型请求时，本机用量记 0。速度用有首 Token 与完成时间的请求估算，按输出量和时长加权。缺少计时显示「—」。</p></details></details>
+      </div>
+    </section>
+    <div id="quotaView"><div id="demoNotice" class="notice" hidden><strong>示例</strong><span>模拟额度，非套餐规则</span><select id="scenarioSelect" aria-label="选择示例场景"><option value="normal">正常</option><option value="low">余量不足</option><option value="stale">连接中断</option><option value="reset">到点待刷新</option></select><button id="exitDemo" class="text-button">我的账户</button></div>
     <div id="backendError" class="notice error" hidden></div>
-    <div class="toolbar"><div class="filters" role="group" aria-label="账户筛选"><button data-filter="all" class="active" aria-pressed="true">全部 <span id="accountCount">0</span></button><button data-filter="pinned" aria-pressed="false">已固定</button><button data-filter="attention" aria-pressed="false">需留意 <span id="attentionCount">0</span></button></div><div class="table-actions"><button id="refreshAllButton" class="text-button">刷新全部</button><button id="sortButton" class="icon-button" title="拖动或上下移动调整顺序" aria-label="调整产品顺序">⇅</button><button id="addButton" class="icon-button" title="添加账户" aria-label="添加账户">＋</button><button id="helpButton" class="icon-button" aria-label="查看口径说明">?</button></div></div>
-    <div class="table-scroll"><table aria-label="账户额度"><thead><tr><th scope="col" class="product-col">产品</th><th scope="col">5 小时</th><th scope="col">周</th><th scope="col">月</th><th scope="col" class="reset-col">下次恢复 <small>北京时间 · UTC+8</small></th><th scope="col" class="refresh-col"><span class="sr-only">刷新</span></th></tr></thead><tbody id="accountRows"></tbody></table><div id="empty" class="empty" hidden>没有符合条件的账户</div></div>
-    <footer class="panel-footer"><span id="freshnessSummary"></span><button id="demoButton" class="text-button">示例</button><button id="exportButton" class="text-button">导出</button></footer>
-    <footer class="page-footer"><span id="modeLabel"></span><span>剩余比例 · 拖动 ⠿ 排序</span><a id="designLink" href="/design" target="_blank" rel="noopener">方案 ↗</a></footer>
+    <div class="toolbar"><div id="groups"></div><span class="sr-only">额度池 <b id="accountCount">0</b></span><div class="table-actions"><select id="resetSort" aria-label="订阅排序" title="按组别时，组内先重置的靠前；已到点或未知的排在组末"><option value="priority">优先使用</option><option value="manual">手动顺序</option><option value="group-reset">按组别 · 先重置</option><option value="reset-asc">重置：近 → 远</option><option value="reset-desc">重置：远 → 近</option></select></div></div>
+    <div class="hint-line"><div class="quota-hints" hidden><span id="soon" hidden></span><span id="suggest" hidden></span></div><button id="issues"></button></div><div class="table-scroll"><table class="pool-matrix" id="quotaTable" aria-label="剩余额度百分比"><thead></thead><tbody id="quotaRows"></tbody></table><div id="empty" class="empty" hidden>没有符合条件的账户</div></div>
+    </div>
+    <section id="capacityView" aria-label="套餐额度" hidden>
+      <div class="toolbar"><div id="capacityGroups"></div><div class="table-actions"><select id="capacitySort" aria-label="套餐额度排序"></select></div></div>
+      <div id="capacityStatus" role="status" class="muted-note" hidden></div><button class="grade-key" id="gradeKey">单位：万 Token　 A 多段实测　B 有限样本 / 模拟　C 可见文本　›</button><div class="table-scroll"><table class="pool-matrix" id="capacityTable" aria-label="套餐额度（万 Token）"><thead></thead><tbody id="capacityRows"></tbody></table></div>
+    </section>
+    <section id="quote0View" aria-label="墨水屏" hidden><div id="quote0Content" aria-live="polite"></div></section>
+    <footer class="page-footer"><span id="modeLabel"></span><span>v0.21.2</span><a id="designLink" href="/design" target="_blank" rel="noopener">说明 ↗</a></footer>
   </div>
 </main>
 <div id="previewTray" class="preview-tray" hidden><span>悬浮窗已隐藏</span><button id="restoreButton" class="button">◴ 唤回悬浮窗</button><small>桌面版点击菜单栏 ◴ 唤回</small></div>
 <div id="modalBackdrop" class="backdrop" hidden><section id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div id="modalContent"></div></section></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<template id="iconField">
+  <fieldset class="icon-field"><legend>应用图标 <small>选择后立即保存</small></legend><div class="icon-grid"></div></fieldset>
+</template>
 <script type="module" src="/app.js"></script>
 </body>
 </html>

@@ -2,6 +2,39 @@ import AppKit
 import WebKit
 import UniformTypeIdentifiers
 import Darwin
+import Security
+
+let panelReaders = ["--gemini-usage":"gemini","--cola-balance":"cola","--zcode-usage":"zcode"]
+if CommandLine.arguments.count == 2, let provider = panelReaders[CommandLine.arguments[1]] {
+    guard AXIsProcessTrusted() else { exit(13) }
+    guard let text = readMemberPanel(provider) else { exit(3) }
+    print(text)
+    exit(0)
+}
+
+// One-time legacy migration. Keychain access must never display an authorization dialog.
+if CommandLine.arguments.count > 1 && CommandLine.arguments[1] == "--quote0-keychain" {
+    guard CommandLine.arguments.count == 4,
+          CommandLine.arguments[2] == "get-silent",
+          CommandLine.arguments[3].range(of: "^[a-f0-9]{24}$", options: .regularExpression) != nil else { exit(2) }
+    SecKeychainSetUserInteractionAllowed(false)
+    let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
+                               kSecAttrService as String: "local.quota-desk.quote0." + CommandLine.arguments[3],
+                               kSecAttrAccount as String: "dot-api-key"]
+    var result: [String: Any] = [:]
+    var status: OSStatus = errSecSuccess
+        var request = query
+        request[kSecReturnData as String] = true
+        request[kSecMatchLimit as String] = kSecMatchLimitOne
+        request[kSecUseAuthenticationUI as String] = kSecUseAuthenticationUIFail
+        var item: CFTypeRef?
+        status = SecItemCopyMatching(request as CFDictionary, &item)
+        if status == errSecSuccess, let data = item as? Data, let key = String(data: data, encoding: .utf8) { result["key"] = key }
+        else if status == errSecItemNotFound { status = errSecSuccess }
+    guard status == errSecSuccess else { exit(3) }
+    if let output = try? JSONSerialization.data(withJSONObject: result) { FileHandle.standardOutput.write(output) }
+    exit(0)
+}
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     var panel: NSWindow!
@@ -9,17 +42,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     var backend: Process?
     var backendURL: URL?
     var stdoutPipe: Pipe?
+    let panelQueue = DispatchQueue(label:"quota.member-panels")
+    var usageShortcutPending = false
+    var dashboardReady = false
     var quitting = false
     var lockFD: Int32 = -1
     var smokeStarted = false
     var smokeOutput = NSTemporaryDirectory()
     let smoke = CommandLine.arguments.contains("--smoke-test")
     let defaults = UserDefaults.standard
-    var expandedSize = NSSize(width: 760, height: 720)
+    let validIcons: Set<String> = ["terracotta", "parchment", "obsidian", "sage", "slate"]
+    func applyAppIcon(_ name: String) {
+        let url = validIcons.contains(name) ? Bundle.main.url(forResource: name, withExtension: "icns", subdirectory: "icons") : nil
+        let fallback = Bundle.main.url(forResource: "QuotaDesk", withExtension: "icns")
+        if let image = url.flatMap({ NSImage(contentsOf: $0) }) ?? fallback.flatMap({ NSImage(contentsOf: $0) }) {
+            NSApp.applicationIconImage = image
+        }
+    }
+    var expandedSize = NSSize(width: 580, height: 590)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
-        if let icon = Bundle.main.url(forResource: "QuotaDesk", withExtension: "icns") { NSApp.applicationIconImage = NSImage(contentsOf: icon) }
+        applyAppIcon(defaults.string(forKey: "QuotaDeskIconVariant") ?? "terracotta")
         if !smoke, let other = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "local.quota-desk").first(where: { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }) {
             other.activate(options: []); NSApp.terminate(nil); return
         }
@@ -28,14 +72,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         configuration.userContentController.add(self, name: "quota")
         web = WKWebView(frame: .zero, configuration: configuration)
         web.navigationDelegate = self; web.uiDelegate = self
-        if let screen = NSScreen.main { expandedSize.height = min(720, screen.visibleFrame.height - 70) }
+        if let screen = NSScreen.main { expandedSize.height = min(590, screen.visibleFrame.height - 70) }
         panel = NSWindow(contentRect: NSRect(origin: .zero, size: expandedSize), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         panel.title = "Quota Desk · 账户额度"; panel.delegate = self; panel.contentView = web
         panel.isReleasedWhenClosed = false; panel.level = .normal
-        panel.minSize = NSSize(width: 700, height: 450)
-        panel.setFrameAutosaveName(smoke ? "QuotaSmoke" : "QuotaMainWindow")
-        if !panel.setFrameUsingName(smoke ? "QuotaSmoke" : "QuotaMainWindow") { panel.center() }
+        panel.collectionBehavior.insert(.moveToActiveSpace)
+        panel.minSize = NSSize(width: 540, height: 450)
+        panel.backgroundColor = .windowBackgroundColor
+        panel.setFrameAutosaveName(smoke ? "QuotaSmokeLedger" : "QuotaLedgerWindow")
+        if !panel.setFrameUsingName(smoke ? "QuotaSmokeLedger" : "QuotaLedgerWindow") { panel.center() }
+        if !smoke { usageShortcutPending = true }
         setupEditMenu(); showWindow(); startBackend()
+    }
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard urls.contains(where: { $0.isFileURL && $0.pathExtension.lowercased() == "quotadesk" }) else { return }
+        usageShortcutPending = true
+        if panel != nil { showWindow() }
+        openUsageWhenReady()
+    }
+
+    func openUsageWhenReady() {
+        guard usageShortcutPending, dashboardReady else { return }
+        usageShortcutPending = false
+        web.evaluateJavaScript("window.quotaOpenAllUsage()")
     }
     func setupEditMenu() {
         let menu = NSMenu(), application = NSMenuItem(), editItem = NSMenuItem()
@@ -50,6 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         windowItem.submenu = windowMenu; menu.addItem(windowItem); NSApp.windowsMenu = windowMenu; NSApp.mainMenu = menu
     }
     @objc func showWindow() {
+        if NSApp.isHidden { NSApp.unhide(nil) }
         if panel.isMiniaturized { panel.deminiaturize(nil) }
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
@@ -57,7 +117,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     @objc func hideWindow() { panel.orderOut(nil) }
     @objc func quitApp() { NSApp.terminate(nil) }
     func windowShouldClose(_ sender: NSWindow) -> Bool { hideWindow(); return false }
-    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool { showWindow(); return true }
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !smoke { usageShortcutPending = true; openUsageWhenReady() }
+        if panel != nil { showWindow() }
+        return true
+    }
 
     func startBackend() {
         do {
@@ -71,17 +135,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             lockFD = Darwin.open(directory.appendingPathComponent("desktop.lock").path, O_CREAT | O_RDWR, 0o600)
             guard lockFD >= 0, flock(lockFD, LOCK_EX | LOCK_NB) == 0 else { throw NSError(domain: "QuotaDesk", code: 2, userInfo: [NSLocalizedDescriptionKey: "另一个 Quota Desk 正在使用这份记录。"] ) }
-            let dataFile = directory.appendingPathComponent("quotas.json")
+            let dataFile = directory.appendingPathComponent("quotas-v10.json")
+            let previous = directory.appendingPathComponent("quotas-v09.json")
+            let oldFile = FileManager.default.fileExists(atPath: previous.path) ? previous : directory.appendingPathComponent("quotas.json")
+            if !FileManager.default.fileExists(atPath: dataFile.path), FileManager.default.fileExists(atPath: oldFile.path) {
+                try FileManager.default.copyItem(at: oldFile, to: dataFile)
+            }
             if !smoke, !FileManager.default.fileExists(atPath: dataFile.path), let legacy = config["legacyData"], FileManager.default.fileExists(atPath: legacy) {
                 try FileManager.default.copyItem(atPath: legacy, toPath: dataFile.path)
                 try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: dataFile.path)
             }
-            let process = Process(), pipe = Pipe()
-            process.executableURL = URL(fileURLWithPath: node); process.arguments = [resources.appendingPathComponent("app/src/server.mjs").path]
+            let process = Process(), pipe = Pipe(), replies = Pipe()
+            process.standardInput = replies
+            process.executableURL = URL(fileURLWithPath: node); process.arguments = [resources.appendingPathComponent("payload-loader.mjs").path]
             var env = ProcessInfo.processInfo.environment
             env["QUOTA_PORT"] = "0"; env["QUOTA_DATA_PATH"] = dataFile.path
             if smoke { env["QUOTA_SMOKE"] = "1" }
+            env["QUOTA_NATIVE_PANELS"] = "1"
             env["QUOTA_PARENT_PID"] = String(ProcessInfo.processInfo.processIdentifier)
+            env["QUOTA_KEYCHAIN_HELPER"] = Bundle.main.executableURL?.path
             if let codex = config["codex"] { env["QUOTA_CODEX_BIN"] = codex }
             let home = FileManager.default.homeDirectoryForCurrentUser.path
             env["PATH"] = "\(resources.appendingPathComponent("runtime/bin").path):\(home)/.npm-global/bin:\(home)/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
@@ -93,10 +165,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
                 let bytes = handle.availableData
                 guard !bytes.isEmpty else { handle.readabilityHandler = nil; return }
                 output += String(data: bytes, encoding: .utf8) ?? ""
-                if output.count > 4096 { output = String(output.suffix(4096)) }
-                if output.contains("\n"), let line = output.components(separatedBy: "\n").first(where: { $0.hasPrefix("Quota Desk: http://127.0.0.1:") }), let url = URL(string: String(line.dropFirst("Quota Desk: ".count))) {
-                    DispatchQueue.main.async { guard let self = self, self.backendURL == nil else { return }; self.backendURL = url; self.web.load(URLRequest(url: url)) }
+                while let end = output.firstIndex(of:"\n") {
+                    let line = String(output[..<end])
+                    output.removeSubrange(...end)
+                    if line.hasPrefix("Quota Desk: http://127.0.0.1:"), let url = URL(string:String(line.dropFirst("Quota Desk: ".count))) {
+                        DispatchQueue.main.async { guard let self = self, self.backendURL == nil else { return }; self.backendURL = url; self.web.load(URLRequest(url:url)) }
+                    } else {
+                        let fields = line.split(separator:" ").map(String.init)
+                        guard fields.count == 3, fields[0] == "QuotaPanel", UUID(uuidString:fields[1]) != nil,
+                              ["gemini","cola","zcode"].contains(fields[2]) else { continue }
+                        self?.panelQueue.async {
+                            var reply: [String:Any] = ["id":fields[1]]
+                            if !AXIsProcessTrusted() { reply["code"] = 13 }
+                            else if let text = readMemberPanel(fields[2]) { reply["code"] = 0; reply["text"] = text }
+                            else { reply["code"] = 3 }
+                            if var data = try? JSONSerialization.data(withJSONObject:reply) {
+                                data.append(10); try? replies.fileHandleForWriting.write(contentsOf:data)
+                            }
+                        }
+                    }
                 }
+                if output.count > 4096 { output = "" }
             }
             try process.run()
             DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self] in if self?.backendURL == nil && self?.quitting == false { self?.backendFailed("本地服务启动超时，请确认 Node.js 可运行，以及额度记录未损坏。") } }
@@ -115,11 +204,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard trusted(message), let body = message.body as? [String: Any], let action = body["action"] as? String else { return }
         switch action {
+        case "set-icon":
+            guard let icon = body["icon"] as? String, validIcons.contains(icon), !smoke else { return }
+            defaults.set(icon, forKey: "QuotaDeskIconVariant")
+            applyAppIcon(icon)
+        case "dashboard-ready":
+            dashboardReady = true
+            openUsageWhenReady()
         case "hide": hideWindow()
         case "summary":
             if let count = body["attention"] as? Int, (0...40).contains(count) {
                 let example = body["example"] as? Bool == true
                 panel.title = example ? "Quota Desk · 示例" : "Quota Desk · 账户额度"
+            }
+        case "check-access":
+            let options = ["AXTrustedCheckOptionPrompt":true] as CFDictionary
+            let allowed = AXIsProcessTrustedWithOptions(options)
+            web.evaluateJavaScript("window.quotaAccessResult?.("+String(allowed)+")")
+        case "gemini-usage":
+            if let chrome=NSWorkspace.shared.urlForApplication(withBundleIdentifier:"com.google.Chrome"), let usage=URL(string:"https://gemini.google.com/usage") {
+                NSWorkspace.shared.open([usage],withApplicationAt:chrome,configuration:NSWorkspace.OpenConfiguration())
             }
         case "export":
             guard let json = body["json"] as? String, let data = json.data(using: .utf8), data.count <= 512 * 1024, (try? JSONSerialization.jsonObject(with: data)) != nil else { return }

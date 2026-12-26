@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Quota Desk Q 图标">
+  <rect x="0" y="0" width="1024" height="1024" rx="224" fill="#D97757"/>
+  <circle cx="512" cy="496" r="244" fill="none" stroke="#FAF9F5" stroke-width="84"/>
+  <path d="M724 374 A244 244 0 0 0 542 254" fill="none" stroke="rgba(250,249,245,0.42)" stroke-width="84" stroke-linecap="round"/>
+  <path d="M594 598 L756 760" fill="none" stroke="#FAF9F5" stroke-width="84" stroke-linecap="round"/>
+</svg>

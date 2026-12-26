@@ -1,3 +1,4 @@
+import {recordRead} from './refresh-policy.mjs';
 import { spawn } from 'node:child_process';
 import { access } from 'node:fs/promises';
 import { constants } from 'node:fs';
@@ -9,8 +10,14 @@ import { AdapterError } from './adapters.mjs';
 // Only trusted backend adapters call this helper. Never expose program, origin,
 // tab selectors, or command-line arguments through the local HTTP API.
 const PROVIDERS = Object.freeze({
+  hark: {title:'Hark',origin:'https://hark.com',entry:'https://hark.com/settings/billing'},
+  geminiPro: {title:'Gemini Pro 付费账号',origin:'https://gemini.google.com',entry:'https://gemini.google.com/usage'},
+  devin: {title:'Devin 用量',origin:'https://app.devin.ai',entry:'https://app.devin.ai/settings/usage'},
+  devinAnalytics: {title:'Devin 模型统计',origin:'https://app.devin.ai',entry:'https://app.devin.ai/settings/my-analytics'},
+  zcode: {title:'智谱个人用量',origin:'https://bigmodel.cn',entry:'https://bigmodel.cn/coding-plan/personal/usage'},
+  cursor: { title: 'Cursor', origin: 'https://cursor.com', entry: 'https://cursor.com/dashboard' },
   youmind: { title: 'YouMind', origin: 'https://youmind.com', entry: 'https://youmind.com/new-task' },
-  muse: { title: 'Muse.ai', origin: 'https://muse.ai', entry: 'https://muse.ai/' },
+  muse: { title: 'Muse', origin: 'https://muse.ai', entry: 'https://muse.ai/' },
   kimi: { title: 'Kimi', origin: 'https://www.kimi.com', entry: 'https://www.kimi.com/' },
 });
 
@@ -63,12 +70,13 @@ function readValue(receipt) {
  * before returning; task ownership/receipts are released by finish.
  */
 export async function runQuotaBrowser(providerId, program) {
+  recordRead('Tabbit '+providerId);
   const provider = PROVIDERS[providerId];
   if (!provider || typeof program !== 'string' || program.length > 32_000) throw new AdapterError('不支持的浏览器额度来源', 'schema');
   const executable = join(homedir(), '.local/bin/tabbit-cli');
   try { await access(executable, constants.X_OK); }
   catch { throw new AdapterError(`需要 Tabbit 浏览器：请先在 Tabbit 登录 ${provider.title} 后刷新`, 'missing'); }
-  const task = `Quota Desk · ${provider.title} 额度`;
+  const task = `Quota Desk · ${provider.title} 额度 · ${randomUUID().slice(0,8)}`;
   const requestId = `quota-${randomUUID()}`;
   const source = `
 const quotaScratch = page;
